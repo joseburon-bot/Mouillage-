@@ -1,0 +1,8 @@
+{
+  "appId": "com.azzura.mouillage",
+  "appName": "Azzura Mouillage",
+  "webDir": "www",
+  "android": {
+    "useLegacyBridge": true
+  }
+}

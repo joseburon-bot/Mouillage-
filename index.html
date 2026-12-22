@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#06111c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mouillage">
+<meta name="format-detection" content="telephone=no">
+<title>Alarme de mouillage — v26 — by Azzura</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#06111c;--panel:rgba(255,255,255,.055);--line:rgba(255,255,255,.12);--tx:#f2f7fc;--mut:#93a9bf;--ac:#38bdf8;--ok:#34d399;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(30px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));touch-action:manipulation;-webkit-text-size-adjust:100%;background:radial-gradient(120% 80% at 50% 0,#12293f 0%,var(--bg) 60%);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;max-width:580px;margin:auto}
+body.nuit{background:#000;--panel:rgba(255,0,0,.05);--line:rgba(255,60,60,.22);--tx:#ff6b6b;--mut:#b25454;--ac:#ff5252;--ok:#c04040;--warn:#c2571f;--bad:#ff3b3b}
+.header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.header h1{margin:0;font-size:17px;font-weight:900;letter-spacing:.3px;line-height:1;white-space:nowrap;flex:1}
+.brand{margin:2px 0 0;color:var(--mut);font-size:10px;font-style:italic;font-weight:600}
+.chip{width:auto;flex:none;border:1px solid var(--line);background:var(--panel);color:var(--tx);border-radius:999px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);background:#071a2b;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:10px}
+.tab{padding:10px 4px;text-align:center;font-size:11px;font-weight:900;color:var(--mut);cursor:pointer;border:0;background:transparent}
+.tab.active{color:var(--ac);background:rgba(56,189,248,.12)}
+.bg-badge{display:none;text-align:center;font-size:10px;font-weight:900;color:var(--ok);background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.4);border-radius:999px;padding:6px 10px;margin-bottom:8px}
+.bg-badge.show{display:block}
+.main-action{width:100%;border:0;border-radius:18px;padding:12px;font-size:16px;font-weight:900;cursor:pointer;color:#04202e;background:linear-gradient(135deg,#5eead4,#38bdf8 55%,#3b82f6);box-shadow:0 8px 20px rgba(56,189,248,.22);margin-bottom:8px}
+.main-action.stop{background:linear-gradient(135deg,#fca5a5,#ef4444 55%,#b91c1c);color:#fff;box-shadow:0 8px 20px rgba(239,68,68,.22)}
+.status-card{border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:12px;margin-bottom:10px;text-align:center}
+.status-title{font-size:20px;font-weight:900}
+.status-sub{margin-top:3px;font-size:11px;color:var(--mut)}
+.status-card.ok{border-color:rgba(52,211,153,.45)}.status-card.ok .status-title{color:var(--ok)}
+.status-card.warn{border-color:rgba(251,191,36,.45)}.status-card.warn .status-title{color:var(--warn)}
+.status-card.bad{border-color:rgba(248,113,113,.55);animation:pulse 1.1s infinite}.status-card.bad .status-title{color:var(--bad)}
+@keyframes pulse{50%{opacity:.68}}
+.card{border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:12px;margin-bottom:10px}
+.card-title{margin:0 0 8px;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.7px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.input{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:8px 9px}
+body.nuit .input{background:rgba(255,0,0,.05)}
+.input label{display:block;font-size:8px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);font-weight:900;margin-bottom:3px}
+.input input,.input select{width:100%;border:0;background:transparent;color:var(--tx);font-size:16px;font-weight:900;outline:none;padding:0}
+.unit{font-size:9px;color:var(--mut);font-weight:900}
+.note{margin:6px 0 0;font-size:10px;color:var(--mut);line-height:1.45}
+.note.warn{color:var(--warn);font-weight:800}
+.scale{margin-top:6px;height:8px;border-radius:999px;background:linear-gradient(90deg,#ef4444 0%,#fbbf24 35%,#34d399 70%,#38bdf8 100%)}
+.scale-label{display:flex;justify-content:space-between;font-size:8px;font-weight:900;color:var(--mut);margin-top:3px}
+#map{height:260px;border-radius:16px;overflow:hidden;background:#0a1826}
+.map-fallback{display:none;height:260px;align-items:center;justify-content:center;text-align:center;color:var(--mut);font-weight:800;padding:16px}
+#radar{width:100%;aspect-ratio:1;display:block;border-radius:16px;background:rgba(255,255,255,.03)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.metric{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:8px 4px}
+.metric b{display:block;font-size:18px;font-weight:900}
+.metric small{display:block;margin-top:2px;font-size:7px;font-weight:900;text-transform:uppercase;color:var(--mut)}
+button{width:100%;border:0;border-radius:14px;padding:11px;font-size:13px;font-weight:900;cursor:pointer;background:var(--ac);color:#04202e}
+button.ghost{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--tx);font-weight:800;padding:9px;font-size:11px}
+body.nuit button.ghost{background:rgba(255,0,0,.06)}
+button.ghost.warn{border-color:rgba(251,191,36,.55);color:var(--warn)}
+button.ghost.danger{border-color:rgba(248,113,113,.55);color:var(--bad)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.page{display:none}.page.active{display:block}
+.toast{position:fixed;left:50%;bottom:16px;transform:translate(-50%,22px);background:#0b1a28;color:#fff;padding:9px 14px;border-radius:999px;font-size:11px;font-weight:800;opacity:0;pointer-events:none;transition:.25s;z-index:9999;max-width:92%;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.row3{display:grid;grid-template-columns:1fr 46px 1fr;gap:7px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:10000;padding:20px}.modal.show{display:flex}
+.modal-box{background:#0b1a28;border:1px solid var(--line);border-radius:18px;padding:16px;max-width:360px;width:100%;color:#fff}.modal-box p{margin:0 0 12px;font-size:14px;font-weight:700;line-height:1.4}
+#veille{position:fixed;inset:0;background:#000;z-index:9000;display:none;align-items:center;justify-content:center;text-align:center;color:#2c2c2c;font-weight:900;font-size:14px;padding:20px;white-space:pre-line;-webkit-user-select:none;user-select:none}#veille.show{display:flex}#veille.alarm{background:#b00000;color:#fff;font-size:34px}
+#mapCard.full{position:fixed;inset:0;z-index:8000;margin:0;border-radius:0;background:#06111c;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}#mapCard.full #map{flex:1;height:auto;min-height:0;border-radius:12px}#mapCard.full .row3{margin-top:8px!important}
+
+.hero{border:1px solid var(--line);background:var(--panel);border-radius:22px;padding:14px 14px 12px;margin-bottom:10px;text-align:center}
+.hero-top{font-size:12px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;color:var(--mut)}
+.hero-d{font-size:72px;font-weight:900;line-height:1;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.hero-r{font-size:14px;font-weight:800;color:var(--mut)}
+.hero-bar{position:relative;height:14px;border-radius:999px;background:rgba(255,255,255,.1);margin:12px 0 4px;overflow:hidden}
+.hero-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:999px;background:var(--ok);transition:width .4s,background .4s}
+.hero-mark{position:absolute;top:0;bottom:0;left:80%;width:2px;background:rgba(255,255,255,.55)}
+.hero.ok .hero-d{color:var(--ok)}.hero.warn .hero-d{color:var(--warn)}.hero.warn .hero-fill{background:var(--warn)}
+.hero.bad{border-color:var(--bad);animation:pulse 1.1s infinite}.hero.bad .hero-d{color:var(--bad)}.hero.bad .hero-fill{background:var(--bad)}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}#topbar{position:sticky;top:0;z-index:50;padding:4px 0 2px;margin-bottom:8px;background:var(--bg);box-shadow:0 6px 10px -6px #000}body.nuit #topbar{background:#000}#topbar .tabs{margin-bottom:6px}#ctrl{margin-bottom:4px}#ctrl .main-action{margin-bottom:4px}
+.sc{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:7px 4px;text-align:center;font-size:11px;font-weight:900;line-height:1.25;color:var(--ok)}
+.sc small{display:block;font-size:9px;font-weight:800;color:var(--mut);text-transform:uppercase;margin-top:1px}
+.sc.warn{color:var(--warn);border-color:rgba(251,191,36,.5)}.sc.bad{color:var(--bad);border-color:var(--bad)}.sc.off{color:var(--mut)}
+#mMsg{white-space:pre-line}
+.note{font-size:12px}.input label{font-size:10px}.metric small{font-size:9px}.tab{font-size:12px;padding:13px 4px}
+button.ghost{font-size:13px;min-height:48px}.chip{min-height:38px}.card-title{font-size:11px}.main-action{padding:17px;font-size:17px}
+.input input,.input select{min-height:30px}
+body.nuit .main-action{background:#4a0b0b;color:#ff8a8a;box-shadow:none}
+body.nuit .main-action.stop{background:#7a0000;color:#ffb0b0}
+body.nuit .tabs{background:#120000}body.nuit .tab.active{background:rgba(255,60,60,.14)}
+body.nuit .modal-box,body.nuit .toast{background:#160000;color:#ff7b7b}
+body.nuit button{background:#3a0a0a;color:#ff8a8a}
+body.nuit .hero-bar{background:rgba(255,60,60,.12)}
+body.nuit #map{filter:grayscale(1) brightness(.55) sepia(1) hue-rotate(-50deg) saturate(5)}
+.hero{padding:9px 12px 8px;border-radius:18px}
+.hero-top{font-size:11px}
+.hero-d{font-size:44px;margin:2px 0 0}
+.hero-d small{font-size:20px;font-weight:800;color:var(--mut)}
+.hero-r{display:none}
+.hero-bar{height:8px;margin:7px 0 2px}
+html,body{touch-action:pan-x pan-y}
+.leaflet-container,#radar{touch-action:none}
+#map.lock{touch-action:pan-y}
+.leaflet-control-zoom a{width:44px!important;height:44px!important;line-height:44px!important;font-size:26px!important}
+.tab{font-size:clamp(11px,3.6vw,14px);padding:18px 2px;min-height:60px;white-space:nowrap}
+.tabs{border-radius:18px}
+#radarCard #rInfo{display:none}#radarCard canvas{cursor:zoom-in}
+#radarCard.rfull{position:fixed;inset:0;z-index:8000;margin:0;border-radius:0;background:#06111c;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px}
+body.nuit #radarCard.rfull{background:#000}
+#radarCard.rfull canvas{width:min(96vw,78vh);height:min(96vw,78vh);cursor:zoom-out}
+#radarCard.rfull #rInfo{display:block;font-size:28px;font-weight:900;text-align:center;margin-top:8px}
+.fab{display:none;margin-top:10px;margin-bottom:0}#radarCard.rfull .fab,#mapCard.full .fab{display:block;width:min(96vw,520px)}#mapCard.full .fab{width:100%}.fab.stop{background:linear-gradient(135deg,#fca5a5,#ef4444 55%,#b91c1c);color:#fff}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:4px;background:#64748b;vertical-align:middle}.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+#ctrl .main-action{padding:7px 10px;font-size:13px;border-radius:12px;margin-bottom:4px;box-shadow:none}#ctrl #bSiren{padding:6px;font-size:11px;margin-top:0}
+#ctrl{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:6px;align-items:stretch}#ctrl .main-action,#ctrl #bSiren{margin:0;width:100%;padding:8px 4px;font-size:12px;white-space:nowrap}
+#mainCard{padding:8px}#mainCard .hero,#mainCard .status-card,#mainCard .card{border:0;background:none;box-shadow:none;margin:0 0 4px;padding:4px 2px;border-radius:0}#mainCard .status-card{animation:none}#mainCard .status-card.bad .status-title{animation:pulse 1.1s infinite}#mainCard .card-title{display:none}#mainCard .hero-d{font-size:56px}#mainCard #bSmsHome{margin-bottom:6px}
+</style>
+<style>button,.main-action{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}</style>
+</head>
+<body>
+<div class="header">
+<div style="flex:1">
+<h1>⚓ ALARME DE MOUILLAGE</h1>
+<p class="brand">by <b>AZZURA</b></p>
+</div>
+<button class="chip" id="bNuit">🌙</button>
+</div>
+
+<div class="bg-badge" id="bgBadge">🟢 SURVEILLANCE ACTIVE — LAISSE L’APPLI OUVERTE, ÉCRAN ALLUMÉ</div>
+
+<div id="topbar"><div class="tabs">
+<button class="tab active" data-page="home">⚓ Accueil<i class="dot" data-src="scArm"></i><i class="dot" data-src="scGps"></i></button>
+<button class="tab" data-page="reglages">⚙ Réglages</button>
+<button class="tab" data-page="sms">📱 SMS<i class="dot" data-src="scSms"></i><i class="dot" data-src="scBat"></i></button>
+<button class="tab" data-page="aide">❓ Aide</button>
+</div>
+<div id="ctrl"><button class="main-action" id="bArm">⚓ MOUILLER</button>
+<button class="main-action stop" id="bStop">⛔ STOPPER</button>
+<button class="ghost warn" id="bSiren" style="width:100%;margin-top:0">🔇 SIRÈNE</button>
+</div>
+<div class="strip" style="display:none"><div class="sc off" id="scGps">📡 GPS<small>attente</small></div><div class="sc off" id="scBat">🔋 —<small>batterie</small></div><div class="sc off" id="scSms">📱 SMS<small>—</small></div><div class="sc off" id="scArm">⚓ —<small>alarme</small></div></div>
+</div>
+
+<div id="page-home" class="page active">
+<p class="note" id="dbg" style="margin:0 0 8px;word-break:break-all"></p>
+<div class="card" id="mainCard"><div class="hero" id="hero"><div class="hero-top" id="heroTop" style="display:none">Hors service</div><div class="hero-d" id="heroD">—</div><div class="hero-r" id="heroR">Distance à l’ancre</div><div class="hero-bar"><div class="hero-fill" id="heroF"></div><div class="hero-mark"></div></div></div>
+<div class="status-card" id="status"><div class="status-title" id="statusTitle">Hors service</div><div class="status-sub" id="statusSub">Renseigne le mouillage, puis touche « Mouiller ici »</div></div>
+<button class="ghost warn" id="bSmsHome" style="display:none;margin-bottom:10px">✉️ ENVOYER L’ALERTE SMS</button>
+<div class="card"><div class="card-title">⚓ Chaîne</div><div class="grid"><div class="input"><label>Profondeur</label><input id="prof" type="number" step="any" inputmode="decimal" value="5"><span class="unit">m</span></div>
+<div class="input"><label>Chaîne filée</label><input id="touee" type="number" step="any" inputmode="decimal" value="30"><span class="unit">m</span></div>
+</div><p class="note" id="chainNote">Chaîne filée : —</p>
+</div>
+</div>
+<div class="card" id="radarCard"><div class="card-title" style="display:flex;justify-content:space-between;align-items:center"><span>🧭 Radar</span><span class="unit">touche pour agrandir</span></div><canvas id="radar" width="680" height="680"></canvas><div id="rInfo"></div><button class="main-action fab" data-fab>⚓ MOUILLER ICI</button></div>
+<div class="row2" style="margin-bottom:10px"><button class="ghost" id="bBackground">🔒 Écran allumé</button><button class="ghost" id="bVeille">🌑 Veille noire</button></div>
+<div class="card" id="mapCard"><div class="card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>🗺 Carte <span id="mapInfo"></span></span><button class="chip" id="bMapFull">⛶ Plein écran</button></div><div id="map"><div class="map-fallback" id="mapFallback">La carte OpenStreetMap se charge…<br>Vérifie ta connexion Internet.</div></div>
+<div class="row3" style="margin-top:7px"><button class="ghost warn" id="bHazard">📍 Ajouter un danger</button><button class="ghost" id="bFollow" aria-label="Recentrer">🎯</button><button class="ghost danger" id="bClearHazards">🗑 Effacer</button></div><button class="main-action fab" data-fab>⚓ MOUILLER ICI</button></div>
+<div class="card"><div class="card-title">📊 Position</div><div class="metrics"><div class="metric" style="display:none"><b id="dist">—</b></div><div class="metric" style="display:none"><b id="rayon">—</b></div><div class="metric" style="grid-column:1/-1"><b id="rel">—</b><small>Ancre au (depuis le bateau)</small></div></div><p class="note" id="gps">GPS : en attente…</p></div>
+</div>
+
+<div id="page-reglages" class="page">
+<div class="card"><div class="card-title">⚙ Mouillage</div><div class="grid">
+<div class="input"><label>Hauteur d’étrave</label><input id="haut" type="number" step="any" inputmode="decimal" value="1.5"><span class="unit">m</span></div>
+<div class="input"><label>Marge GPS</label><input id="marge" type="number" step="any" inputmode="decimal" value="10"><span class="unit">m</span></div><div class="input"><label>Distance téléphone → étrave</label><input id="etrave" type="number" step="any" min="0" inputmode="decimal" placeholder="ex. 8" value=""><span class="unit">m</span></div>
+<div class="input"><label>Mode du rayon</label><select id="radiusMode"><option value="auto" selected>Automatique</option><option value="manual">Manuel</option></select></div>
+<div class="input"><label>Rayon de mouillage</label><input id="radiusManual" type="number" step="any" inputmode="decimal" value="70" disabled><span class="unit">m</span></div>
+</div>
+<div class="scale"></div>
+<div class="scale-label"><span>Trop court</span><span>Correct</span><span>Confort</span></div>
+<p class="note" id="radiusNote">Rayon automatique : —</p></div>
+<div class="card"><div class="card-title">⚠ Obstacles</div><div class="grid"><div class="input"><label>Distance d’alarme</label><input id="hazardDist" type="number" step="any" inputmode="decimal" value="30"><span class="unit">m</span></div><div class="input"><label>Obstacles</label><input id="hazardCount" type="number" value="0" disabled><span class="unit">pts</span></div></div>
+<div class="row2" style="margin-top:7px"><button class="ghost" id="bExport">⬇ Exporter</button><button class="ghost" id="bImport">⬆ Importer</button></div>
+<input type="file" id="hazardFile" accept=".json" style="display:none"></div>
+<div class="card"><div class="card-title">🎛 Commandes</div><div class="grid"><div class="input"><label>Couper le son après</label><select id="muteAfter"><option value="0" selected>Jamais</option><option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option></select></div><div class="input"><label>État du son</label><input id="soundState" value="— Son actif —" disabled></div></div>
+<div class="row2" style="margin-top:7px"><button class="ghost" id="bMute">🔇 Silence 5 min</button><button class="ghost danger" id="bOff">Désarmer</button></div></div>
+<div class="card"><div class="card-title">🧪 Tests</div><div class="row2"><button class="chip small" id="bSound">🔊 Tester le son</button><button class="chip small" id="bGpsTest">📍 Tester le GPS</button></div><p class="note" id="testResult">Appuie sur « Tester le son » pour vérifier l’alarme, puis sur « Tester le GPS » pour vérifier la position.</p></div>
+<div class="card"><div class="card-title">📍 Corriger l’ancre</div><div class="grid">
+<div class="input"><label>Je touche « Mouiller » depuis</label><select id="mouillePos"><option value="etrave">L’étrave (exact)</option><option value="cockpit">Le cockpit (décalé vers la direction ci-dessous)</option></select></div>
+<div class="input"><label>Direction de l’ancre</label><select id="anchorDir"><option value="0">Nord</option><option value="22.5">NNE</option><option value="45">NE</option><option value="67.5">ENE</option><option value="90">Est</option><option value="112.5">ESE</option><option value="135">SE</option><option value="157.5">SSE</option><option value="180">Sud</option><option value="202.5">SSO</option><option value="225">SO</option><option value="247.5">OSO</option><option value="270">Ouest</option><option value="292.5">ONO</option><option value="315">NO</option><option value="337.5">NNO</option></select></div>
+
+</div>
+<button class="ghost warn" id="bCorrectAnchor" style="margin-top:7px">📍 Estimer et armer</button>
+<p class="note" id="correctNote">Si tu as oublié d’armer avant de mouiller, indique la direction de l’ancre ; la chaîne filée utilisée est celle des réglages. L’application estime la position de l’ancre à partir de ta position actuelle.</p>
+<p class="note warn">Position estimée : ajoute une marge de sécurité au rayon et vérifie la carte avant de laisser le bateau seul.</p></div>
+<div class="card"><div class="card-title">🚪 Quitter</div><button class="ghost danger" id="bCloseApp">✖ ARRÊTER ET QUITTER</button><p class="note">Arrête la surveillance. Sur téléphone, une page web ne peut pas se fermer toute seule : balaie ensuite l’appli dans les applis récentes.</p></div>
+</div>
+
+<div id="page-sms" class="page">
+<div class="card"><div class="card-title">📱 Alerte SMS</div><div class="grid">
+<div class="input"><label>Nom du bateau</label><input id="boatName" type="text" placeholder="Nom du bateau"><span class="unit">SMS</span></div>
+<div class="input"><label>Numéro SMS</label><input id="smsNumber" type="tel" inputmode="tel" placeholder="+33 6 …"><span class="unit">alerte</span></div>
+</div>
+<div class="row2" style="margin-top:7px"><button class="ghost" id="bSmsTest">✉️ SMS de test</button><button class="ghost warn" id="bSmsSend" style="display:none">✉️ Envoyer l’alerte</button></div>
+<p class="note" id="smsState">Entre le nom du bateau et un numéro SMS, puis envoie un SMS de test avant de laisser le bateau seul.</p>
+<p class="note">En cas de dérapage confirmé (3 points GPS hors rayon pendant au moins 10 s), l’alarme sonne tout de suite et l’application prépare un SMS avec le nom du bateau, l’heure, la distance, le rayon et un lien Google Maps. Tu dois toucher « Envoyer » dans Messages.</p>
+<p class="note" id="smsMode">Version web : le SMS est seulement préparé, jamais envoyé tout seul. L’envoi automatique n’existe que dans une vraie application Android.</p></div>
+<div class="card" id="cardBat" style="display:none"><div class="card-title">🔋 Android</div><button class="ghost warn" id="bBattery">🔋 AUTORISER EN ARRIÈRE-PLAN (BATTERIE)</button><p class="note">À faire une fois : sinon Android peut arrêter la surveillance écran éteint.</p></div>
+</div>
+
+<div id="page-aide" class="page">
+<div class="card"><div class="card-title">📖 Manuel</div><p class="note">1. Entre le nom du bateau et le numéro SMS, puis teste le SMS.<br>2. Règle profondeur, chaîne et rayon.<br>3. Arrête le bateau à l’endroit de l’ancre.<br>4. Appuie sur « Mouiller ici — Armer ».<br>5. Mouille l’ancre et recule en filant la chaîne.<br>6. L’application surveille la dérive, fait sonner l’alarme et prépare le SMS si le bateau sort du rayon.<br><br>Si tu as oublié d’armer : va dans « Réglages », indique la direction de l’ancre (la chaîne filée est celle des réglages), puis appuie sur « Estimer et armer ».<br><br><b>Important :</b> une appli web ne surveille plus rien quand l’écran se verrouille ou que tu changes d’appli (iPhone comme Android). Laisse-la ouverte, écran allumé (« Garder l’écran allumé »), téléphone branché, luminosité basse ou « Veille écran noir » (écran noir, surveillance continue, le son et le rouge plein écran s’activent en cas d’alarme).</p></div>
+</div>
+
+<div id="veille"><div id="vTxt"></div></div>
+<div class="modal" id="modal"><div class="modal-box"><p id="mMsg"></p><div class="row2"><button class="ghost" id="mNo">Annuler</button><button id="mYes">OK</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){try{const C=window.Capacitor;if(!C||!C.isNativePlatform||!C.isNativePlatform())return;
+const BG=C.registerPlugin('BackgroundGeolocation');const real=navigator.geolocation;const ids={};let n=0;
+const conv=l=>({coords:{latitude:l.latitude,longitude:l.longitude,accuracy:l.accuracy==null?0:l.accuracy,altitude:l.altitude,speed:l.speed,heading:l.bearing},timestamp:l.time||Date.now()});
+const g={watchPosition(ok,err){const i=++n;BG.addWatcher({backgroundMessage:'Surveillance du mouillage active',backgroundTitle:'Alarme de mouillage',requestPermissions:true,stale:false,distanceFilter:0},(l,e)=>{if(e){err&&err({code:e.code==='NOT_AUTHORIZED'?1:2,message:String(e.message||e)});return}if(l)ok(conv(l))}).then(id=>{ids[i]=id});return i},
+clearWatch(i){const id=ids[i];if(id){BG.removeWatcher({id});delete ids[i]}},
+getCurrentPosition(ok,err,o){return real.getCurrentPosition(ok,err,o)}};
+Object.defineProperty(navigator,'geolocation',{value:g,configurable:true})}catch(e){}})();
+</script>
+<script>
+(function(){try{const real=navigator.geolocation;const ok0=()=>window.FreeApp&&FreeApp.watchLocation&&FreeApp.location;
+const conv=p=>({coords:{latitude:p.lat,longitude:p.lng,accuracy:p.accuracy==null?0:p.accuracy,altitude:p.altitude,speed:p.speed},timestamp:p.time||Date.now()});
+let n=0;const stops={};
+const stale=p=>{if(p.fromLastKnown)return true;if(p.time){const t=p.time>1e12?p.time:p.time*1000;if(Date.now()-t>10000)return true}return false};
+
+const g={watchPosition(ok,err,o){if(!ok0()&&real)return real.watchPosition(ok,err,o);const i=++n;
+const go=()=>{stops[i]=FreeApp.watchLocation(p=>{window._fx=p;if(!stale(p))ok(conv(p))},{interval:1000,distance:0})};
+if(FreeApp.requestPermission){FreeApp.requestPermission('location').then(go,go)}else go();return i},
+clearWatch(i){if(stops[i]){try{stops[i]()}catch(e){}delete stops[i]}else if(real)real.clearWatch(i)},
+getCurrentPosition(ok,err,o){if(!ok0()&&real)return real.getCurrentPosition(ok,err,o);FreeApp.location({maxAge:0}).then(p=>{if(stale(p)){err&&err({code:2,message:'position ancienne'});return}ok(conv(p))},e=>err&&err({code:2,message:String(e)}))}};
+Object.defineProperty(navigator,'geolocation',{value:g,configurable:true})}catch(e){}})();
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const S={follow:true,lastRaw:0,anchor:null,armed:false,pos:null,lastFix:0,trail:[],muteUntil:0,alarm:false,alarmStart:0,hazards:[],hazardMode:false,mapDirty:true,smsSent:false,pendingSmsUrl:null,outCount:0,corrected:false};
+let ac=null,map=null,boatMarker=null,anchorMarker=null,radiusCircle=null,hazardLayer=null,lastMapPos=null,lastRadius=null;
+const num=id=>{const v=parseFloat(String($(id).value).replace(',','.'));return isNaN(v)?0:v};
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2400)}
+function save(){try{localStorage.setItem('mouillage15',JSON.stringify({b:$('boatName').value,n:$('smsNumber').value,p:[$('prof').value,$('haut').value,$('touee').value,$('marge').value,$('etrave').value],h:S.hazards,hd:$('hazardDist').value,ma:$('muteAfter').value,rm:$('radiusMode').value,rv:$('radiusManual').value,nuit:document.body.classList.contains('nuit'),a:(S.armed&&S.anchor)?{lat:S.anchor.lat,lon:S.anchor.lon,c:S.corrected,t:S.armedAt||Date.now()}:null}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem('mouillage15')||'null');if(!d)return;S.hazards=d.h||[];if(d.b)$('boatName').value=d.b;if(d.n)$('smsNumber').value=d.n;['prof','haut','touee','marge','etrave'].forEach((id,i)=>{if(d.p&&d.p[i]!==undefined)$(id).value=d.p[i]});if(d.hd)$('hazardDist').value=d.hd;if(d.ma!==undefined)$('muteAfter').value=d.ma;if(d.rm)$('radiusMode').value=d.rm;if(d.rv!==undefined)$('radiusManual').value=d.rv;if(d.nuit)document.body.classList.add('nuit');if(d.a&&typeof d.a.lat==='number'&&Date.now()-d.a.t<72*36e5){S.anchor={lat:d.a.lat,lon:d.a.lon};S.armed=true;S.corrected=!!d.a.c;S.armedAt=d.a.t;S.lastRaw=S.lastFix=Date.now();resetS();S.resumed=true}}catch(e){}}
+const R=6371000,rad=x=>x*Math.PI/180;
+function dist(a,b){const dLa=rad(b.lat-a.lat),dLo=rad(b.lon-a.lon);const h=Math.sin(dLa/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function brg(a,b){const y=Math.sin(rad(b.lon-a.lon))*Math.cos(rad(b.lat));const x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lon-a.lon));return (Math.atan2(y,x)*180/Math.PI+360)%360}
+function boat(){return ($('boatName').value.trim()||'BATEAU').toUpperCase()}
+function autoRadius(){const D=Math.max(0,num('prof')+num('haut')),L=Math.max(0,num('touee'));const h=L>D?Math.sqrt(L*L-D*D):0;return h+Math.max(0,num('marge'))+Math.max(0,num('etrave'))}
+function rayon(){return Math.max(5,$('radiusMode').value==='manual'?num('radiusManual'):autoRadius())}
+function accLimit(){return (S.armed&&S.anchor)?Math.min(40,Math.max(10,rayon()*.6)):40}
+function chainHorizontal(){const D=num('prof')+num('haut'),L=num('touee');return L>D?Math.sqrt(L*L-D*D):0}
+function calc(){const manual=$('radiusMode').value==='manual';const r=rayon(),ch=chainHorizontal(),D=num('prof')+num('haut'),L=num('touee');
+if(manual){$('radiusManual').disabled=false}else{$('radiusManual').disabled=true;$('radiusManual').value=Math.round(autoRadius())}
+const ratio=D>0?L/D:0;let col='var(--bad)',txt='Trop court';
+if(ratio>=5){col='var(--ok)';txt='Confort'}else if(ratio>=3){col='var(--warn)';txt='Correct'}
+$('chainNote').innerHTML=`Chaîne filée : <b style="color:${col}">${Math.round(L)} m</b> · ratio ${ratio.toFixed(1)}:1 · ${txt}<br>Chaîne à filer conseillée : <b>${Math.round(5*D)} m</b> (5 × profondeur)`;
+if(!manual){const recChain=Math.round(5*D);$('radiusNote').className='note';$('radiusNote').innerHTML=`Rayon automatique conseillé : <b>${Math.round(autoRadius())} m</b>.<br>Chaîne à filer conseillée : <b>${recChain} m</b> (5 × profondeur + hauteur).`}
+else if(r<ch){$('radiusNote').textContent=`⚠ Rayon probablement trop court : avec ${Math.round(L)} m de chaîne filée, le bateau peut naturellement se trouver vers ${Math.round(ch)} m de l’ancre.`;$('radiusNote').className='note warn'}
+else{$('radiusNote').textContent=`Rayon manuel : ${Math.round(r)} m. Distance horizontale estimée de la chaîne : ${Math.round(ch)} m.`;$('radiusNote').className='note'}
+
+$('hazardCount').value=S.hazards.length;S.mapDirty=true;save()}
+['boatName','smsNumber','prof','haut','touee','marge','hazardDist','muteAfter','radiusMode','radiusManual'].forEach(i=>{$(i).addEventListener('input',calc);$(i).addEventListener('change',calc)});
+function wav(parts){const sr=22050;let n=0;parts.forEach(p=>n+=Math.round(sr*p[1]));const b=new DataView(new ArrayBuffer(44+n*2));const w=(o,t)=>{for(let i=0;i<t.length;i++)b.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');b.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,sr,true);b.setUint32(28,sr*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,n*2,true);let o=44,ph=0;parts.forEach(p=>{const m=Math.round(sr*p[1]);for(let i=0;i<m;i++){ph+=2*Math.PI*p[0]/sr;const v=Math.sign(Math.sin(ph))*.8*(i<80||i>m-80?Math.min(i,m-i)/80:1);b.setInt16(o,v*32767,true);o+=2}});return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+let sirene=null,bipEl=null,watchId=null;
+function initAudio(){if(sirene)return;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}sirene=new Audio(wav([[880,.35],[660,.35]]));sirene.loop=true;bipEl=new Audio(wav([[880,.3]]))}
+function ensureAudio(){initAudio();sirene.muted=true;const p=sirene.play();const fin=()=>{sirene.pause();sirene.currentTime=0;sirene.muted=false};if(p&&p.then)p.then(fin).catch(()=>{sirene.muted=false});return true}
+function bip(){initAudio();bipEl.currentTime=0;bipEl.play().catch(()=>{});if(navigator.vibrate)navigator.vibrate([300,150,300]);return true}
+function syncSiren(){if(!sirene)return;const on=S.alarm&&Date.now()>=S.muteUntil;if(on&&sirene.paused)sirene.play().then(()=>{S.audioFail=false}).catch(()=>{S.audioFail=true});if(!on&&!sirene.paused)sirene.pause();if(on&&navigator.vibrate)navigator.vibrate(400)}
+async function wakeOn(){try{if('wakeLock' in navigator&&!S.wake){S.wake=await navigator.wakeLock.request('screen');S.wake.addEventListener('release',()=>{S.wake=null})}}catch(e){}return !!S.wake}
+function wakeOff(){try{if(S.wake)S.wake.release()}catch(e){}S.wake=null}
+function askConfirm(msg,ok,info){$('mMsg').textContent=msg;$('mNo').style.display=info?'none':'block';$('modal').classList.add('show');$('mYes').onclick=()=>{$('modal').classList.remove('show');if(ok)ok()};$('mNo').onclick=()=>$('modal').classList.remove('show')}
+function initMap(){if(typeof L==='undefined'){$('mapFallback').style.display='flex';$('mapFallback').innerHTML='Carte OpenStreetMap indisponible.<br>Vérifie la connexion Internet.';return}
+try{map=L.map('map',{zoomControl:true,touchZoom:false,doubleClickZoom:false,scrollWheelZoom:false,boxZoom:false,bounceAtZoomLimits:false}).setView([43.1,5.9],15);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);hazardLayer=L.layerGroup().addTo(map);map.on('dragstart',()=>{S.follow=false});map.on('click',e=>{if(!S.hazardMode)return;S.hazards.push({lat:e.latlng.lat,lon:e.latlng.lng});S.hazardMode=false;$('bHazard').textContent='📍 Ajouter un danger';calc();S.mapDirty=true;drawHazards();toast('Danger enregistré')})}catch(e){$('mapFallback').style.display='flex'}}
+function vue(fit){if(!map)return;const lock=S.armed&&!!S.anchor;if(lock)map.dragging.disable();else map.dragging.enable();$('map').classList.toggle('lock',lock);
+if(!lock){S.fitted=false;if(S.follow&&S.pos)map.setView([S.pos.lat,S.pos.lon],map.getZoom()<15?16:map.getZoom(),{animate:false});return}
+if(!$('map').offsetWidth)return;const a=L.latLng(S.anchor.lat,S.anchor.lon),hors=S.pos&&!map.getBounds().contains([S.pos.lat,S.pos.lon]);
+if(fit||!S.fitted||hors){const m=Math.max(rayon(),S.pos?dist(S.anchor,S.pos):0,20);map.fitBounds(a.toBounds(m*2.4),{animate:false});S.fitted=true}else map.setView(a,map.getZoom(),{animate:false})}
+function drawHazards(){if(!map||!S.mapDirty)return;hazardLayer.clearLayers();if(!S.anchor){if(anchorMarker){map.removeLayer(anchorMarker);anchorMarker=null}if(radiusCircle){map.removeLayer(radiusCircle);radiusCircle=null}}
+S.hazards.forEach(h=>{L.circleMarker([h.lat,h.lon],{radius:8,color:'#fbbf24',fillColor:'#fbbf24',fillOpacity:.95,weight:3}).addTo(hazardLayer);L.circle([h.lat,h.lon],{radius:num('hazardDist'),color:'#fbbf24',weight:2,fillOpacity:.08}).addTo(hazardLayer)});
+if(S.anchor){if(!anchorMarker)anchorMarker=L.circleMarker([S.anchor.lat,S.anchor.lon],{radius:10,color:'#fff',fillColor:'#0f172a',fillOpacity:1,weight:3}).addTo(map);else anchorMarker.setLatLng([S.anchor.lat,S.anchor.lon])}
+if(S.pos){if(!boatMarker)boatMarker=L.circleMarker([S.pos.lat,S.pos.lon],{radius:10,color:'#fff',fillColor:'#34d399',fillOpacity:1,weight:3}).addTo(map);else boatMarker.setLatLng([S.pos.lat,S.pos.lon])}
+if(S.anchor){const r=rayon();if(!radiusCircle)radiusCircle=L.circle([S.anchor.lat,S.anchor.lon],{radius:r,color:'#38bdf8',weight:4,fillOpacity:.07}).addTo(map);else{radiusCircle.setLatLng([S.anchor.lat,S.anchor.lon]);radiusCircle.setRadius(r)}}
+S.mapDirty=false;lastMapPos=S.pos;lastRadius=rayon();vue()}
+function pollNative(){try{const st=JSON.parse(Android.getState());if(st.sms)$('smsState').textContent='SMS : '+st.sms;
+if(st.armed&&!S.armed){S.anchor={lat:st.aLat,lon:st.aLon};S.armed=true;S.outCount=0;S.mapDirty=true}
+S.lastRaw=st.raw||S.lastRaw;if((st.acc||0)>accLimit())return;if(!st.fix||st.fix===S.nativeFix)return;S.nativeFix=st.fix;S.pos={lat:st.lat,lon:st.lon,acc:st.acc};S.lastFix=st.fix;
+if(S.armed&&S.anchor){const last=S.trail[S.trail.length-1];if(!last||dist(last,S.pos)>=4){S.trail.push({lat:S.pos.lat,lon:S.pos.lon});if(S.trail.length>500)S.trail.shift()}if(dist(S.anchor,S.pos)>rayon()){if(!S.outSince)S.outSince=Date.now();S.outPts++}else{S.outSince=0;S.outPts=0}}
+if(map){S.mapDirty=true;drawHazards()}}catch(e){}}
+function startGPS(){if(window.Android){if(!S.poll)S.poll=setInterval(pollNative,1000);return}if(!navigator.geolocation){$('gps').textContent='GPS indisponible';return}
+if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+watchId=navigator.geolocation.watchPosition(p=>{const acc=p.coords.accuracy??0;S.lastRaw=Date.now();if(acc>accLimit()){$('gps').textContent=`GPS trop imprécis : ±${Math.round(acc)} m (max ±${Math.round(accLimit())} m)`;return}
+S.pos={lat:p.coords.latitude,lon:p.coords.longitude,acc};S.lastFix=Date.now();
+if(S.armed&&S.anchor){if(dist(S.anchor,S.pos)>rayon()){if(!S.outSince)S.outSince=Date.now();S.outPts++}else{S.outSince=0;S.outPts=0}}
+if(S.armed&&S.anchor){const last=S.trail[S.trail.length-1];if(!last||dist(last,S.pos)>=4){S.trail.push({lat:S.pos.lat,lon:S.pos.lon});if(S.trail.length>500)S.trail.shift()}}
+if(map){S.mapDirty=true;drawHazards()}},e=>{$('gps').textContent=e.code===1?'GPS refusé : autorise la localisation pour ce site dans les réglages du téléphone':'GPS : '+e.message},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
+function setAlarm(on){if(on){if(!S.alarmStart)S.alarmStart=Date.now();S.latch=true}else if(S.latch&&S.alarm){return}else{S.alarmStart=0;if(S.muteUntil===Infinity)S.muteUntil=0}S.alarm=on;syncSiren()}
+function smsMessage(kind){const d=S.pos&&S.anchor?Math.round(dist(S.anchor,S.pos)):null;const r=Math.round(rayon());
+const t=new Date().toLocaleTimeString('fr-FR');const pos=S.pos?`${S.pos.lat.toFixed(5)}, ${S.pos.lon.toFixed(5)} https://maps.google.com/?q=${S.pos.lat.toFixed(5)},${S.pos.lon.toFixed(5)}`:'position GPS indisponible';
+if(kind==='test')return `${boat()} — TEST du système d’alerte de mouillage. Si tu reçois ce message, l’alerte SMS fonctionne. Position de test : ${pos}.`;
+if(kind==='gpsperdu')return `${boat()} — GPS PERDU depuis plus de 2 min (${t}). Dernière position connue : ${pos}. Rayon : ${r} m. Vérifiez le bateau.`;
+return `${boat()} — ${kind==='derapage'?'DÉRAPAGE DÉTECTÉ':'OBSTACLE PROCHE'} à ${t}. Bateau à ${d!==null?d+' m':'distance inconnue'} du point d’ancrage. Rayon : ${r} m. Position : ${pos}. Vérifiez le bateau.`}
+const tel=()=>$('smsNumber').value.replace(/[^\d+]/g,'');
+function showSms(v){['bSmsSend','bSmsHome'].forEach(i=>$(i).style.display=v?'block':'none')}
+function smsUrl(k){return 'sms:'+tel()+'?&body='+encodeURIComponent(smsMessage(k))}
+function autoSms(kind){if(window.Android)return true;if(!tel()){$('smsState').textContent='Entre d’abord un numéro SMS.';return false}
+S.pendingSmsUrl=smsUrl(kind);showSms(true);try{if(window.FreeApp&&FreeApp.notify)FreeApp.notify('Alarme de mouillage','Alerte : '+kind+' — ouvre l’appli pour envoyer le SMS')}catch(e){}$('smsState').textContent='⚠ Alerte SMS préparée (pas encore envoyée) : touche « Envoyer l’alerte », puis valide dans Messages.';return true}
+function goSms(u){S.inMsg=Date.now();try{if(window.FreeApp&&FreeApp.open)FreeApp.open(u);else window.location.href=u}catch(e){try{window.location.href=u}catch(e2){}}}
+$('bSmsTest').onclick=()=>{if(!tel()){toast('Entre d’abord un numéro SMS');return}if(window.Android){const r=Android.sendSms(tel(),smsMessage('test'));toast(r==='ok'?'SMS de test envoyé':'Échec : '+r);$('smsState').textContent='SMS de test : '+(r==='ok'?'envoyé':r);return}goSms(smsUrl('test'));toast('Message de test préparé')};
+const sendSms=()=>{if(S.pendingSmsUrl)goSms(S.pendingSmsUrl)};$('bSmsSend').onclick=sendSms;$('bSmsHome').onclick=sendSms;
+$('bSound').onclick=()=>{initAudio();if(navigator.vibrate)navigator.vibrate(300);sirene.muted=false;sirene.currentTime=0;const p=sirene.play();const stop=()=>{if(!S.alarm){sirene.pause();sirene.currentTime=0}};if(p&&p.then)p.then(()=>{$('testResult').textContent='🔊 Sirène jouée 2 s. Pas de son ? Monte le volume (iPhone : vérifie aussi le mode silencieux).';setTimeout(stop,2000)}).catch(()=>{$('testResult').textContent='❌ Son indisponible : touche l’écran puis réessaie.'})};
+$('bGpsTest').onclick=()=>{if(window.Android){$('testResult').textContent=S.pos&&Date.now()-S.lastFix<15000?`✅ GPS OK — précision ±${(S.pos.acc??0).toFixed(0)} m.`:'⏳ Pas de position récente : sors à l’air libre et attends quelques secondes.';return}if(!navigator.geolocation){$('testResult').textContent='❌ GPS indisponible.';return}$('testResult').textContent='📍 Recherche GPS en cours…';navigator.geolocation.getCurrentPosition(p=>{if((p.coords.accuracy??0)>accLimit()){$('testResult').textContent='⚠ GPS trop imprécis : ±'+Math.round(p.coords.accuracy)+' m (max ±'+Math.round(accLimit())+' m). Sors à l’air libre.';return}S.pos={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy??0};S.lastFix=S.lastRaw=Date.now();$('testResult').textContent=`✅ GPS OK — précision ±${(p.coords.accuracy??0).toFixed(0)} m.`;if(map){S.mapDirty=true;drawHazards()}},e=>{$('testResult').textContent='❌ GPS non trouvé : '+e.message})};
+function resetS(){S.latch=false;S.outSince=0;S.outPts=0;S.lostSms=false;S.inMsg=0;S.muteUntil=0;S.alarmStart=0;S.smsSent=false;S.pendingSmsUrl=null;S.outCount=0;S.trail=[];showSms(false)}
+function armAt(a,corr){S.anchor=a;S.armed=true;S.corrected=corr;S.armedAt=Date.now();S.fitted=false;resetS();calc();S.mapDirty=true;drawHazards();ensureAudio();bip();wakeOn()}
+const fixOk=()=>S.pos&&Date.now()-S.lastFix<15000;
+$('bArm').onclick=()=>{if(!fixOk()){toast('Attends une position GPS récente');return}
+const go=()=>{let la=S.pos.lat,lo=S.pos.lon,c=false;if($('mouillePos').value==='cockpit'&&num('etrave')>0){const e=num('etrave'),b=rad(parseFloat($('anchorDir').value)),k=180/Math.PI;la+=e*Math.cos(b)/R*k;lo+=e*Math.sin(b)/(R*Math.cos(rad(S.pos.lat)))*k;c=true}armAt({lat:la,lon:lo},c);toast('Ancre posée — alarme armée')};
+if(S.armed)askConfirm('L’alarme est déjà armée. Déplacer l’ancre à la position actuelle ?',go);else if(S.pos.acc>25)askConfirm('GPS peu précis (±'+Math.round(S.pos.acc)+' m). Armer quand même ?',go);else go()};
+function dirGrey(){const g=$('mouillePos').value==='etrave';$('anchorDir').parentNode.style.opacity=g?'.4':'1'}
+$('mouillePos').addEventListener('change',dirGrey);$('anchorDir').addEventListener('change',()=>{$('anchorDir').parentNode.style.opacity='1'});dirGrey();
+$('bCorrectAnchor').onclick=()=>{$('anchorDir').parentNode.style.opacity='1';if(!fixOk()){toast('Attends une position GPS récente');return}const d=num('touee');if(d<=0){toast('Entre la chaîne filée');return}
+const D=num('prof')+num('haut'),h=(d>D?Math.sqrt(d*d-D*D):d)+Math.max(0,num('etrave')),br=parseFloat($('anchorDir').value),k=180/Math.PI;
+armAt({lat:S.pos.lat+h*Math.cos(rad(br))/R*k,lon:S.pos.lon+h*Math.sin(rad(br))/(R*Math.cos(rad(S.pos.lat)))*k},true);
+$('correctNote').textContent=`Ancre estimée à ~${Math.round(h)} m dans la direction choisie. Alarme armée avec un rayon de ${Math.round(rayon())} m.`;toast('Ancre corrigée — alarme armée')};
+function stopSurv(){if(window.Android)Android.disarm();$('veille').classList.remove('show');S.armed=false;S.anchor=null;S.corrected=false;S.follow=true;resetS();setAlarm(false);wakeOff();calc();S.mapDirty=true;drawHazards()}
+function stopAlarm(){if(!S.armed){toast('L’alarme n’est pas armée');return}askConfirm('Arrêter complètement la surveillance du mouillage ?',()=>{stopSurv();toast('Alarme arrêtée')})}
+$('bStop').onclick=stopAlarm;$('bOff').onclick=stopAlarm;
+$('bBackground').onclick=async()=>{if(!S.armed){toast('L’alarme n’est pas armée');return}const ok=await wakeOn();toast(ok?'Écran maintenu allumé — laisse l’appli ouverte':'Garde l’écran allumé dans les réglages du téléphone')};
+$('bCloseApp').onclick=()=>{const end=()=>{stopSurv();try{window.close()}catch(e){}askConfirm('Surveillance arrêtée. Pour fermer l’appli : iPhone, glisse vers le haut depuis le bas de l’écran ; Android, ouvre les applis récentes et balaie l’appli.',null,true)};if(S.armed)askConfirm('L’alarme est active. Arrêter la surveillance ?',end);else end()};
+function veilleUpd(){const v=$('veille');if(!v.classList.contains('show'))return;v.classList.toggle('alarm',!!S.alarm);$('vTxt').textContent=S.alarm?'⚠ '+$('statusTitle').textContent+'\nTouche pour revenir':'Surveillance active\nNe verrouille PAS le téléphone\nTouche l’écran pour réveiller'+(S.wake?'':'\n\n⚠ Écran non verrouillé : il peut s’éteindre.\nRégle la mise en veille sur le maximum ou branche le téléphone.')}
+$('bVeille').onclick=()=>{if(!S.armed){toast('Arme d’abord l’alarme');return}wakeOn();$('veille').classList.add('show');veilleUpd()};
+$('veille').onclick=()=>$('veille').classList.remove('show');
+function mapFull(on){const c=$('mapCard');c.classList.toggle('full',on);$('bMapFull').textContent=on?'✕ Fermer':'⛶ Plein écran';if(on)window.scrollTo(0,0);setTimeout(()=>{if(map){map.invalidateSize();vue(true)}},120)}
+$('bMapFull').onclick=()=>mapFull(!$('mapCard').classList.contains('full'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')mapFull(false)});
+setInterval(()=>{$('mapInfo').textContent=$('mapCard').classList.contains('full')&&S.armed?'· '+$('dist').textContent+' / '+$('rayon').textContent:''},1000);
+
+$('bFollow').onclick=()=>{S.follow=true;vue(true)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){S.hiddenAt=Date.now();return}startGPS();if(window.Android)return;if(S.inMsg&&Date.now()-S.inMsg<600000){S.inMsg=0;if(S.armed)wakeOn();if(S.armed&&S.alarm&&S.pendingSmsUrl){askConfirm('As-tu bien envoyé le SMS dans Messages ? OK = oui, Annuler = rouvrir Messages.',()=>{S.pendingSmsUrl=null;showSms(false);$('smsState').textContent='SMS envoyé (confirmé par toi).'});$('mNo').onclick=()=>{$('modal').classList.remove('show');sendSms()}}return}if(S.armed){wakeOn();const g=Math.round((Date.now()-(S.hiddenAt||Date.now()))/1000);if(g>20)askConfirm('⚠ L’appli était en arrière-plan pendant '+(g>=120?Math.round(g/60)+' min':g+' s')+' : la surveillance et l’alarme étaient suspendues. Vérifie le bateau.',null,true)}});
+$('bSiren').onclick=()=>{if(!S.alarm){toast('La sirène ne sonne pas');return}S.muteUntil=Infinity;S.latch=false;if(window.Android)Android.mute(86400000);if(sirene&&!sirene.paused)sirene.pause();toast('Sirène coupée — la surveillance continue')};$('bMute').onclick=()=>{S.muteUntil=Date.now()+300000;if(window.Android)Android.mute(300000);toast('Son coupé 5 minutes')};
+$('bNuit').onclick=()=>{document.body.classList.toggle('nuit');save();toast(document.body.classList.contains('nuit')?'Mode nuit activé':'Mode jour activé')};
+$('bHazard').onclick=()=>{S.hazardMode=!S.hazardMode;$('bHazard').textContent=S.hazardMode?'⚠ Touche la carte…':'📍 Ajouter un danger';toast(S.hazardMode?'Touche la carte à l’endroit du danger':'Mode danger désactivé')};
+$('bClearHazards').onclick=()=>askConfirm('Effacer tous les dangers ?',()=>{S.hazards=[];calc();S.mapDirty=true;drawHazards();toast('Dangers effacés')});
+$('bExport').onclick=()=>{const blob=new Blob([JSON.stringify(S.hazards,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dangers-mouillage.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Dangers exportés')};
+$('bImport').onclick=()=>$('hazardFile').click();
+$('hazardFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(Array.isArray(d)){S.hazards=d.filter(x=>typeof x.lat==='number'&&typeof x.lon==='number');calc();S.mapDirty=true;drawHazards();toast(S.hazards.length+' dangers importés')}}catch(err){toast('Fichier JSON invalide')}};r.readAsText(f)};
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));t.classList.add('active');$('page-'+t.dataset.page).classList.add('active');if(t.dataset.page==='home'&&map)setTimeout(()=>{map.invalidateSize();vue(true)},50)});
+function setStatus(k,t,s){$('status').className='status-card '+k;$('statusTitle').textContent=t;$('statusSub').textContent=s}
+function nearestHazard(){if(!S.pos||!S.hazards.length)return null;let best=null;S.hazards.forEach(h=>{const d=dist(S.pos,h);if(!best||d<best.d)best={d,h}});return best}
+function tick(){const r=rayon();if(window.Android&&S.armed&&S.anchor)Android.sync(JSON.stringify({lat:S.anchor.lat,lon:S.anchor.lon,r:r,n:tel(),b:boat(),h:S.hazards,hd:num('hazardDist')>0?num('hazardDist'):30}));if(S.pos){const age=Math.round((Date.now()-S.lastFix)/1000);$('gps').textContent=`GPS : précision ±${(S.pos.acc??0).toFixed(0)} m · dernier point il y a ${age} s`}
+const limit=parseInt($('muteAfter').value||'0');
+if(S.alarm&&limit>0&&S.alarmStart&&Date.now()-S.alarmStart>=limit*1000){if(S.muteUntil<Date.now())S.muteUntil=Infinity}
+$('soundState').value=(S.alarm&&Date.now()<S.muteUntil)?'🔇 Son coupé':(S.alarm?'🔊 Alarme active':'— Son actif —');
+$('bgBadge').classList.toggle('show',S.armed);if(window.Android&&S.armed){const okn=fixOk();$('bgBadge').textContent=okn?'🟢 SURVEILLANCE EN ARRIÈRE-PLAN ACTIVE':'🟠 EN ATTENTE D’UN POINT GPS RÉCENT';$('bgBadge').style.color=okn?'':'var(--warn)'}
+if(S.armed&&Date.now()-S.lastFix>15000){S.outSince=0;S.outPts=0}
+syncSiren();veilleUpd();veilleUpd();
+if(!S.armed||!S.anchor){setStatus('','Hors service','Renseigne le mouillage puis touche « Mouiller ici »');setAlarm(false);$('dist').textContent='—';$('rel').textContent='—';draw();return}
+const lost=Date.now()-S.lastRaw>45000,impS=Date.now()-S.lastFix,imp=!lost&&impS>30000;let d=null;
+if(S.pos){d=dist(S.anchor,S.pos);$('dist').textContent=Math.round(d)+' m';$('rel').textContent=d>3?Math.round(brg(S.pos,S.anchor))+'°':'—'}else{$('dist').textContent='—';$('rel').textContent='—'}
+$('rayon').textContent=Math.round(r)+' m';const hz=nearestHazard(),hzDist=hz?hz.d:null,hzLimit=num('hazardDist')>0?num('hazardDist'):30;
+if(lost){setStatus('bad','GPS perdu','Vérifie le ciel dégagé et la localisation');setAlarm(true);if(Date.now()-S.lastFix>120000&&!S.lostSms&&autoSms('gpsperdu'))S.lostSms=true}else if(hz&&hzDist<hzLimit){setStatus('bad','OBSTACLE PROCHE !',`Danger à ${Math.round(hzDist)} m`);setAlarm(true);if(!S.smsSent&&autoSms('obstacle'))S.smsSent=true}
+else if(imp){setStatus(impS>180000?'bad':'warn','GPS trop imprécis','Aucun point précis depuis '+Math.round(impS/1000)+' s');setAlarm(impS>180000)}
+else if(d!==null&&d>r&&S.outPts>=3&&S.outSince&&Date.now()-S.outSince>=10000&&Date.now()-S.lastFix<15000){S.outCount++;setStatus('bad','DÉRAPAGE !',`Le bateau a dépassé le rayon (${S.outCount} confirmation${S.outCount>1?'s':''})`);setAlarm(true);if(!S.smsSent&&autoSms('derapage'))S.smsSent=true}
+else if(d!==null&&d>r){setStatus('warn','Hors du rayon','Vérification en cours (3 points GPS sur 10 s)…');setAlarm(false)}
+else if(S.pos&&(S.pos.acc??0)>r){setStatus('warn','GPS trop imprécis','Précision supérieure au rayon');setAlarm(false);S.outCount=0}
+else if(hz&&hzDist<hzLimit*1.5){setStatus('warn','Obstacle à l’approche',`Danger à ${Math.round(hzDist)} m`);setAlarm(false);S.outCount=0}
+else if(d!==null&&d>.8*r){setStatus('warn','Attention','Le bateau approche du rayon');setAlarm(false);S.outCount=0}
+else{setStatus('ok','Au mouillage',`Rayon de sécurité : ${Math.round(r)} m${S.corrected?' · position estimée':''}`);setAlarm(false);S.outCount=0;if(S.smsSent){if(S.pendingSmsUrl){$('statusSub').textContent+=' · SMS d’alerte non envoyé'}else{S.smsSent=false;showSms(false);$('smsState').textContent='SMS : alerte réarmée après retour en zone.'}}}
+if(S.alarm&&S.latch&&$('status').className.indexOf('bad')<0)setStatus('bad','ALARME MÉMORISÉE','Retour dans la zone — touche « Stopper la sirène » pour acquitter');
+if(S.alarm&&Date.now()<S.muteUntil)$('statusSub').textContent+=' · son coupé';
+if(S.alarm&&Date.now()>=S.muteUntil&&S.audioFail)$('statusSub').textContent+=' · ⚠ SON BLOQUÉ : touche l’écran';
+draw();if(S.mapDirty||S.pos!==lastMapPos||r!==lastRadius)drawHazards()}
+function draw(){const c=$('radar'),x=c.getContext('2d'),W=c.width,H=c.height,cx=W/2,cy=H/2;const st=getComputedStyle(document.body);const mut=st.getPropertyValue('--mut').trim(),acc=st.getPropertyValue('--ac').trim();x.clearRect(0,0,W,H);if(!S.anchor){x.fillStyle=mut;x.font='800 30px system-ui';x.textAlign='center';x.fillText('Carte du mouillage',cx,cy-12);x.font='500 20px system-ui';x.fillText('Mouille pour afficher le radar',cx,cy+28);return}
+const r=rayon();let m=r*1.25;if(S.pos)m=Math.max(m,dist(S.anchor,S.pos)*1.15);S.hazards.forEach(h=>{if(S.pos)m=Math.max(m,dist(S.pos,h)*1.2)});const k=(W/2-24)/m*(window.rz||1);
+function xy(p){const dN=(p.lat-S.anchor.lat)*Math.PI/180*R,dE=(p.lon-S.anchor.lon)*Math.PI/180*R*Math.cos(rad(S.anchor.lat));return[cx+dE*k,cy-dN*k]}
+[{f:r,c:'rgba(248,113,113,.15)',l:'rgba(248,113,113,.8)'},{f:.8*r,c:'rgba(251,191,36,.11)',l:'rgba(251,191,36,.6)'},{f:.5*r,c:'rgba(52,211,153,.11)',l:'rgba(52,211,153,.5)'}].forEach(z=>{x.beginPath();x.arc(cx,cy,z.f*k,0,7);x.fillStyle=z.c;x.fill();x.strokeStyle=z.l;x.lineWidth=3;x.stroke()});
+x.beginPath();x.arc(cx,cy,r*k,0,7);x.strokeStyle=S.alarm?'#ef4444':acc;x.lineWidth=6;x.stroke();
+x.fillStyle=mut;x.font='900 24px system-ui';x.textAlign='center';x.fillText('N',cx,32);x.fillText('S',cx,H-18);x.fillText('E',W-24,cy+8);x.fillText('O',24,cy+8);x.font='800 42px system-ui';x.fillText('⚓',cx,cy+15);
+if(S.trail.length>1){x.strokeStyle=acc;x.lineWidth=5;x.beginPath();S.trail.forEach((p,i)=>{const[a,b]=xy(p);i?x.lineTo(a,b):x.moveTo(a,b)});x.stroke()}
+S.hazards.forEach(h=>{const[a,b]=xy(h);x.beginPath();x.arc(a,b,12,0,7);x.fillStyle='#fbbf24';x.fill();x.strokeStyle='#000';x.lineWidth=3;x.stroke()});
+if(S.pos){const[a,b]=xy(S.pos);const d=dist(S.anchor,S.pos);const color=S.alarm?'#ef4444':(d>.8*r?'#fbbf24':'#34d399');x.beginPath();x.arc(a,b,26,0,7);x.fillStyle=color+'33';x.fill();x.beginPath();x.arc(a,b,14,0,7);x.fillStyle=color;x.fill();x.strokeStyle='#fff';x.lineWidth=3;x.stroke();if(d>3){const a2=rad(brg(S.anchor,S.pos));x.strokeStyle=color;x.lineWidth=6;x.beginPath();x.moveTo(a,b);x.lineTo(a+Math.sin(a2)*42,b-Math.cos(a2)*42);x.stroke()}}}
+if(window.Android){$('bgBadge').textContent='🟢 SURVEILLANCE EN ARRIÈRE-PLAN ACTIVE';if($('cardBat')){$('cardBat').style.display='block';$('bBattery').onclick=()=>Android.battery()}if($('smsMode'))$('smsMode').textContent='Version APK GitHub : en cas de dérapage confirmé, le SMS part automatiquement, écran éteint, avec la position. Fais un SMS de test et vérifie la réception sur l’autre téléphone.'}
+load();calc();initMap();startGPS();drawHazards();setInterval(tick,1000);tick();
+setInterval(()=>{if(S.armed&&!S.wake&&!document.hidden)wakeOn().then(veilleUpd)},15000);
+</script>
+<script>window.addEventListener('freeappready',()=>{try{if(typeof watchId!=='undefined'&&watchId!==null)startGPS()}catch(e){}});</script>
+<script>
+(function(){
+const sc=(id,cls,a,b)=>{const e=$(id);e.className='sc '+cls;e.innerHTML=a+'<small>'+b+'</small>'};
+let bat=null,batWarned=false;
+if(navigator.getBattery)navigator.getBattery().then(b=>{bat=b}).catch(()=>{});
+function upd(){
+const h=$('hero');let d=null,r=0,cls='';
+if(S.armed&&S.anchor){r=rayon();if(S.pos)d=dist(S.anchor,S.pos);
+if(S.alarm||(d!==null&&d>r))cls='bad';else if(d!==null&&d>r*.8)cls='warn';else cls='ok'}
+h.className='hero '+cls;
+if(!S.armed||!S.anchor){$('heroTop').textContent='Hors service';$('heroD').textContent='—';$('heroF').style.width='0'}
+else{$('heroTop').textContent=cls==='bad'?'⚠ ALARME':cls==='warn'?'Attention — près de la limite':'Au mouillage';
+$('heroD').innerHTML=d===null?'—':Math.round(d)+' m <small>/ '+Math.round(r)+' m</small>';
+$('heroF').style.width=(d===null?0:Math.min(100,d/(r*1.25)*100))+'%'}
+const m=h.querySelector('.hero-mark');m.style.left=(100*.8)+'%';
+const age=S.lastFix?(Date.now()-S.lastFix)/1000:null;
+if(age===null)sc('scGps','off','📡 GPS','en attente');
+else{const acc=S.pos&&S.pos.acc!=null?'±'+Math.round(S.pos.acc)+' m':'';sc('scGps',age>45?'bad':age>15?'warn':'','📡 '+(acc||'OK'),'il y a '+Math.round(age)+' s')}
+if(bat){const p=Math.round(bat.level*100);const low=p<20&&!bat.charging;sc('scBat',low?'bad':p<40&&!bat.charging?'warn':'','🔋 '+p+' %',bat.charging?'en charge':'sur batterie');
+if(low&&S.armed&&!batWarned){batWarned=true;toast('Batterie faible : branche le téléphone')}if(!low)batWarned=false}
+else sc('scBat','off','🔋 —','inconnue');
+sc('scSms',tel()?'':'warn',tel()?'📱 SMS prêt':'📱 SMS',tel()?'numéro saisi':'numéro manquant');
+sc('scArm',S.armed?(cls==='bad'?'bad':''):'off',S.armed?'⚓ ARMÉ':'⚓ Désarmé','alarme')}
+setInterval(upd,500);upd();
+})();
+</script>
+<script>['gesturestart','gesturechange','gestureend'].forEach(e=>document.addEventListener(e,ev=>ev.preventDefault(),{passive:false}));document.addEventListener('touchmove',ev=>{if(ev.touches.length>1)ev.preventDefault()},{passive:false});</script>
+<script>
+(function(){const c=$('radar');window.rz=1;const P=new Map();let d0=0,z0=1,lt=0;
+const dd=()=>{const a=[...P.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};
+c.addEventListener('pointerdown',e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY});try{c.setPointerCapture(e.pointerId)}catch(_){}
+if(P.size===2){d0=dd()||1;z0=window.rz}
+else if(P.size===1){const n=Date.now();if(n-lt<300){window.rz=1;draw()}lt=n}});
+c.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+if(P.size===2){window.rz=Math.min(6,Math.max(.5,z0*dd()/d0));draw()}});
+const up=e=>{P.delete(e.pointerId)};['pointerup','pointercancel','pointerleave'].forEach(n=>c.addEventListener(n,up));
+})();
+</script>
+<script>$('etrave').addEventListener('input',()=>{try{calc();save();S.mapDirty=true}catch(e){}});</script>
+<script>
+(function(){
+const smp=[];let lastSeen=0;
+setInterval(()=>{if(S.lastFix&&S.lastFix!==lastSeen&&S.pos){lastSeen=S.lastFix;smp.push({t:Date.now(),lat:S.pos.lat,lon:S.pos.lon,acc:S.pos.acc||0});while(smp.length&&Date.now()-smp[0].t>15000)smp.shift()}
+const f=window._fx||{};const p=S.pos;
+$('dbg').textContent=(p?'pos '+p.lat.toFixed(5)+', '+p.lon.toFixed(5)+' ±'+Math.round(p.acc||0)+' m'+(f.provider?' · '+f.provider:'')+(f.fromLastKnown?' · ANCIENNE':''):'pos —')+(S.anchor?' | ancre '+S.anchor.lat.toFixed(5)+', '+S.anchor.lon.toFixed(5)+(p?' | d='+Math.round(dist(S.anchor,p))+' m':'')+' | rayon '+Math.round(rayon())+' m':'')},400);
+const prev=$('bArm').onclick;
+$('bArm').onclick=function(){
+if(S.armed||!fixOk()){prev();return}
+if(S.measuring)return;S.measuring=true;ensureAudio();bip();toast('Mesure de la position… ne bouge pas (3 s)');const t0=Date.now();
+setTimeout(()=>{S.measuring=false;const a0=smp.filter(s=>s.t>=t0&&s.acc<=40);const a=a0.length?a0:(S.pos&&Date.now()-S.lastFix<20000?[{t:Date.now(),lat:S.pos.lat,lon:S.pos.lon,acc:S.pos.acc||0}]:[]);
+if(!a.length){toast('Pas de position GPS : sors à l’air libre et réessaie');return}
+const med=k=>{const v=a.map(s=>s[k]).sort((x,y)=>x-y);return v[Math.floor(v.length/2)]};
+const m={lat:med('lat'),lon:med('lon')};const sp=Math.max(...a.map(s=>dist(m,s)));
+const go=()=>{armAt({lat:m.lat,lon:m.lon},false);toast('Ancre posée — alarme armée')};
+if(sp>20)askConfirm('⚠ GPS instable : les points varient de '+Math.round(sp)+' m. Armer quand même ?',go);else{go();if(!tel())toast('Armée — attention : aucun numéro SMS')}},3000)};
+})();
+</script>
+<script>
+
+setInterval(()=>{try{if(S.armed)localStorage.setItem('mouillage_alive',String(Date.now()))}catch(e){}},5000);
+if(S.resumed){let al=S.armedAt;try{al=+localStorage.getItem('mouillage_alive')||al}catch(e){}const g=Math.max(1,Math.round((Date.now()-al)/60000));
+askConfirm('⚠ Surveillance reprise après redémarrage de l’appli (coupée ~'+g+' min). L’ancre enregistrée est conservée. Vérifie le bateau. OK = continuer · Annuler = arrêter.',()=>{ensureAudio();bip();wakeOn()});
+$('mNo').onclick=()=>{$('modal').classList.remove('show');stopSurv()}}
+document.addEventListener('pointerdown',()=>{if(S.audioFail){S.audioFail=false;syncSiren()}});
+</script>
+<script>(function(){const c=$('radar'),card=$('radarCard');let sx=0,sy=0,mv=false,multi=false,n=0;
+const tog=on=>{card.classList.toggle('rfull',on);window.rz=1;setTimeout(draw,50)};
+c.addEventListener('pointerdown',e=>{n++;if(n>1)multi=true;if(n===1){sx=e.clientX;sy=e.clientY;mv=false;multi=false}});
+c.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-sx,e.clientY-sy)>10)mv=true});
+const end=()=>{if(n>0)n--;if(n===0&&!mv&&!multi){clearTimeout(c._t);c._t=setTimeout(()=>tog(!card.classList.contains('rfull')),320)}};
+c.addEventListener('pointerup',end);c.addEventListener('pointercancel',()=>{n=0});
+c.addEventListener('dblclick',()=>clearTimeout(c._t));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')tog(false)});
+setInterval(()=>{if(card.classList.contains('rfull'))$('rInfo').textContent=$('statusTitle').textContent+' · '+$('dist').textContent+' / '+$('rayon').textContent},500)})();</script>
+<script>document.querySelectorAll('[data-fab]').forEach(b=>b.addEventListener('click',()=>{(S.armed?$('bStop'):$('bArm')).click()}));
+setInterval(()=>document.querySelectorAll('[data-fab]').forEach(b=>{b.textContent=S.armed?'⛔ STOPPER L’ALARME':'⚓ MOUILLER ICI';b.classList.toggle('stop',!!S.armed)}),500);</script>
+<script>setInterval(()=>document.querySelectorAll('.dot').forEach(e=>{const c=$(e.dataset.src).className;e.className='dot '+(/\bbad\b/.test(c)?'bad':/\bwarn\b/.test(c)?'warn':/\boff\b/.test(c)?'':'ok')}),500);</script>
+<script>setInterval(()=>{const b=$('bCorrectAnchor');if(b)b.style.display=(S.armed&&S.anchor&&!S.corrected)?'none':''},500)</script>
+</body>
+</html>

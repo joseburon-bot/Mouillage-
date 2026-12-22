@@ -1,0 +1,12 @@
+AZZURA MOUILLAGE - APK via GitHub
+
+1. Sur GitHub, cree un depot vide, puis "Add file > Upload files" et glisse TOUS les fichiers de ce ZIP (sauf build.yml).
+2. Pour build.yml : "Add file > Create new file", tape comme nom :  .github/workflows/build.yml
+   puis colle le contenu de build.yml et valide ("Commit").
+3. Onglet "Actions" > "Construire l'APK" > "Run workflow".
+4. Quand c'est vert, ouvre l'execution, telecharge "azzura-mouillage-apk" (zip), extrais app-debug.apk.
+5. Sur le telephone : autorise l'installation d'apps inconnues, installe, accepte la localisation
+   "Toujours autoriser" et les notifications.
+
+Les dossiers (www, assets, android) sont crees automatiquement pendant la compilation.
+Limites : pas de SMS automatique dans cette version (le SMS reste prepare). Non teste sur telephone.
